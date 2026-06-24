@@ -151,9 +151,9 @@ export function validateDitheringOptions(
   return {
     method:
       options.method &&
-      ['floyd-steinberg', 'ordered', 'none', 'threshold'].includes(
-        options.method
-      )
+        ['floyd-steinberg', 'ordered', 'none', 'threshold'].includes(
+          options.method
+        )
         ? options.method
         : 'floyd-steinberg',
     palette,
@@ -293,7 +293,15 @@ function configureOutputFormat(
     image = image.quality(60).interlace('Line')
   } else if (format === 'png') {
     if (bitDepth !== null && bitDepth !== undefined) {
-      image = image.out('-type', 'Grayscale').out('-depth', String(bitDepth))
+      // `-depth N` alone is a quantum hint; the PNG encoder defaults to
+      // writing 8-bit grayscale unless `png:bit-depth` and `png:color-type`
+      // are explicitly defined.
+      // color-type=0 = grayscale, no alpha.
+      image = image
+        .out('-type', 'Grayscale')
+        .out('-depth', String(bitDepth))
+        .define(`png:bit-depth=${bitDepth}`)
+        .define('png:color-type=0')
       log.debug`Outputting ${bitDepth}-bit grayscale PNG for e-ink`
     }
     image = image.define(`png:compression-level=${compressionLevel}`)
@@ -579,9 +587,8 @@ export async function applyDithering(
   // Log output size
   const sizeKB = (buffer.length / 1024).toFixed(1)
   const status = buffer.length > 50 * 1024 ? '⚠️ OVER 50KB' : '✓'
-  log.info`Output: ${buffer.length} bytes (${sizeKB}KB) ${status} [depth:${
-    bitDepth ?? 'auto'
-  }, compression:${compressionLevel}]`
+  log.info`Output: ${buffer.length} bytes (${sizeKB}KB) ${status} [depth:${bitDepth ?? 'auto'
+    }, compression:${compressionLevel}]`
 
   return buffer
 }
